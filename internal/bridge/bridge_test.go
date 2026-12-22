@@ -1,9 +1,11 @@
 package bridge
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/johannes/mmbridge/internal/config"
+	"github.com/johannes/mmbridge/internal/logtail"
 )
 
 func TestJSONEscape(t *testing.T) {
@@ -68,5 +70,81 @@ func TestReplaceGhostMentions(t *testing.T) {
 		if got := b.replaceGhostMentions(in); got != want {
 			t.Errorf("replaceGhostMentions(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestAdvancementNotice(t *testing.T) {
+	tests := []struct {
+		name         string
+		kind         string
+		player       string
+		title        string
+		wantPlain    string
+		wantHTMLBody string
+	}{
+		{
+			name:         "advancement",
+			kind:         logtail.KindAdvancement,
+			player:       "Steve",
+			title:        "Stone Age",
+			wantPlain:    "Steve has made the advancement [Stone Age]",
+			wantHTMLBody: "Steve has made the advancement <strong>[Stone Age]</strong>",
+		},
+		{
+			name:         "goal",
+			kind:         logtail.KindGoal,
+			player:       "j0hax",
+			title:        "Beaconator",
+			wantPlain:    "j0hax has reached the goal [Beaconator]",
+			wantHTMLBody: "j0hax has reached the goal <strong>[Beaconator]</strong>",
+		},
+		{
+			name:         "challenge",
+			kind:         logtail.KindChallenge,
+			player:       "Alex",
+			title:        "Monsters Hunted",
+			wantPlain:    "Alex has completed the challenge [Monsters Hunted]",
+			wantHTMLBody: "Alex has completed the challenge <strong>[Monsters Hunted]</strong>",
+		},
+		{
+			name:         "unknown kind falls back to advancement wording",
+			kind:         "custom",
+			player:       "Steve",
+			title:        "Stone Age",
+			wantPlain:    "Steve has made the advancement [Stone Age]",
+			wantHTMLBody: "Steve has made the advancement <strong>[Stone Age]</strong>",
+		},
+		{
+			name:         "HTML escaping in title",
+			kind:         logtail.KindGoal,
+			player:       "Steve",
+			title:        "Fire & Ice <deluxe>",
+			wantPlain:    "Steve has reached the goal [Fire & Ice <deluxe>]",
+			wantHTMLBody: "Steve has reached the goal <strong>[Fire &amp; Ice &lt;deluxe&gt;]</strong>",
+		},
+		{
+			name:         "HTML escaping in player name",
+			kind:         logtail.KindChallenge,
+			player:       `R&D & <b>`,
+			title:        "Monsters Hunted",
+			wantPlain:    `R&D & <b> has completed the challenge [Monsters Hunted]`,
+			wantHTMLBody: `R&amp;D &amp; &lt;b&gt; has completed the challenge <strong>[Monsters Hunted]</strong>`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plain, htmlBody := advancementNotice(tt.kind, tt.player, tt.title)
+
+			if plain != tt.wantPlain {
+				t.Errorf("plain = %q, want %q", plain, tt.wantPlain)
+			}
+			if htmlBody != tt.wantHTMLBody {
+				t.Errorf("htmlBody = %q, want %q", htmlBody, tt.wantHTMLBody)
+			}
+			if strings.Contains(plain, "<strong>") {
+				t.Errorf("plain body %q contains HTML tags", plain)
+			}
+		})
 	}
 }

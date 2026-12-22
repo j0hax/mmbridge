@@ -190,6 +190,28 @@ var advancementPhrases = map[string]string{
 	logtail.KindChallenge:   "completed the challenge",
 }
 
+// advancementNotice builds the plain text and HTML bodies for a Matrix
+// notice announcing an advancement, mirroring Minecraft's chat wording
+// for the advancement type (task, goal, or challenge) instead of a
+// generic announcement. Unknown kinds fall back to the task wording.
+// The HTML body bolds the bracketed title; player and title are
+// HTML-escaped there, while the plain body stays verbatim.
+func advancementNotice(kind, player, title string) (plain, htmlBody string) {
+	phrase := advancementPhrases[kind]
+	if phrase == "" {
+		phrase = advancementPhrases[logtail.KindAdvancement]
+	}
+
+	plain = fmt.Sprintf("%s has %s [%s]", player, phrase, title)
+	htmlBody = fmt.Sprintf(
+		"%s has %s <strong>[%s]</strong>",
+		html.EscapeString(player),
+		phrase,
+		html.EscapeString(title),
+	)
+	return plain, htmlBody
+}
+
 // forwardMinecraftEvents reads events from the log tailer and sends them to Matrix.
 func (b *Bridge) forwardMinecraftEvents(
 	ctx context.Context,
@@ -265,20 +287,7 @@ func (b *Bridge) handleMinecraftEvent(ctx context.Context, ev *logtail.Event) {
 			return
 		}
 
-		// Mirror Minecraft's chat wording for the advancement type
-		// (task, goal, or challenge) instead of a generic announcement.
-		phrase := advancementPhrases[ev.Kind]
-		if phrase == "" {
-			phrase = advancementPhrases[logtail.KindAdvancement]
-		}
-
-		plain := fmt.Sprintf("%s has %s [%s]", ev.Player, phrase, ev.Message)
-		htmlBody := fmt.Sprintf(
-			"%s has %s <strong>[%s]</strong>",
-			html.EscapeString(ev.Player),
-			phrase,
-			html.EscapeString(ev.Message),
-		)
+		plain, htmlBody := advancementNotice(ev.Kind, ev.Player, ev.Message)
 
 		if err := b.matrix.SendNoticeHTML(ctx, plain, htmlBody); err != nil {
 			b.log.Error("forward advancement to matrix", "error", err)
