@@ -171,6 +171,22 @@ func (s *Service) SendNotice(ctx context.Context, message string) error {
 	return nil
 }
 
+// SendNoticeHTML sends a notice (system message) to the Matrix room as the
+// bot with an HTML formatted body in addition to the plain text fallback.
+// Callers are responsible for escaping user-provided text in htmlBody.
+func (s *Service) SendNoticeHTML(ctx context.Context, body, htmlBody string) error {
+	_, err := s.as.BotIntent().SendMessageEvent(ctx, s.roomID, event.EventMessage, &event.MessageEventContent{
+		MsgType:       event.MsgNotice,
+		Body:          body,
+		Format:        event.FormatHTML,
+		FormattedBody: htmlBody,
+	})
+	if err != nil {
+		return fmt.Errorf("matrix: send notice: %w", err)
+	}
+	return nil
+}
+
 // handleMatrixMessage processes incoming Matrix messages and forwards them to Minecraft.
 func (s *Service) handleMatrixMessage(ctx context.Context, evt *event.Event) {
 	s.log.Debug("matrix event received",
