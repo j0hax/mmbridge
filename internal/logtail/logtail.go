@@ -45,11 +45,21 @@ func (e EventType) String() string {
 	}
 }
 
+// Advancement kinds reported in Event.Kind for EventAdvancement events.
+// They mirror the three advancement frame types Minecraft distinguishes
+// when announcing achievements in chat.
+const (
+	KindAdvancement = "advancement" // task: "has made the advancement [...]"
+	KindGoal        = "goal"        // goal: "has reached the goal [...]"
+	KindChallenge   = "challenge"   // challenge: "has completed the challenge [...]"
+)
+
 // Event represents a parsed Minecraft server log event.
 type Event struct {
 	Type      EventType
 	Player    string
 	Message   string // chat text, death message, advancement name, etc.
+	Kind      string // for EventAdvancement: one of the Kind* constants, empty otherwise
 	RawLine   string
 	Timestamp time.Time
 }
@@ -76,8 +86,11 @@ var (
 	// Leave: PlayerName left the game
 	reLeave = regexp.MustCompile(`^(\w+) left the game$`)
 
-	// Advancement: PlayerName has made the advancement [Advancement Name]
-	reAdvancement = regexp.MustCompile(`^(\w+) has (?:made the advancement|completed the challenge) \[(.+)\]$`)
+	// Advancement announcements, one variant per advancement type:
+	// task:      PlayerName has made the advancement [Advancement Name]
+	// goal:      PlayerName has reached the goal [Goal Name]
+	// challenge: PlayerName has completed the challenge [Challenge Name]
+	reAdvancement = regexp.MustCompile(`^(\w+) has (made the advancement|reached the goal|completed the challenge) \[(.+)\]$`)
 
 	// Server /say: [Server] message  or  [PlayerName] message (from /say)
 	reServerSay = regexp.MustCompile(`^\[(\w+)\]\s+(.+)$`)
@@ -105,6 +118,23 @@ var deathVerbs = []string{
 	"to death", "died", "fell off", "was doomed to", "fell while",
 	"not just the floor is lava", "was smashed by", "was speared by",
 	"left the confines of this world", "was squished", "was squashed",
+}
+
+// advancementKind maps the announcement phrase from a Minecraft advancement
+// chat message ("made the advancement", "reached the goal", or "completed
+// the challenge") to its Kind* constant, distinguishing tasks from goals
+// and challenges.
+func advancementKind(phrase string) string {
+	switch phrase {
+	case "made the advancement":
+		return KindAdvancement
+	case "reached the goal":
+		return KindGoal
+	case "completed the challenge":
+		return KindChallenge
+	default:
+		return ""
+	}
 }
 
 // ParseLine attempts to parse a single log line into an Event.
@@ -170,7 +200,8 @@ func ParseLine(line string) *Event {
 		return &Event{
 			Type:      EventAdvancement,
 			Player:    am[1],
-			Message:   am[2],
+			Message:   am[3],
+			Kind:      advancementKind(am[2]),
 			RawLine:   line,
 			Timestamp: timestamp,
 		}

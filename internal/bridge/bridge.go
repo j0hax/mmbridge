@@ -5,6 +5,7 @@ package bridge
 import (
 	"context"
 	"fmt"
+	"html"
 	"log/slog"
 	"os"
 	"regexp"
@@ -181,6 +182,14 @@ func (b *Bridge) executeMinecraftCommand(command string) error {
 	return nil
 }
 
+// advancementPhrases maps logtail advancement kinds to the announcement
+// wording Minecraft uses for each advancement type in chat.
+var advancementPhrases = map[string]string{
+	logtail.KindAdvancement: "made the advancement",
+	logtail.KindGoal:        "reached the goal",
+	logtail.KindChallenge:   "completed the challenge",
+}
+
 // forwardMinecraftEvents reads events from the log tailer and sends them to Matrix.
 func (b *Bridge) forwardMinecraftEvents(
 	ctx context.Context,
@@ -256,13 +265,22 @@ func (b *Bridge) handleMinecraftEvent(ctx context.Context, ev *logtail.Event) {
 			return
 		}
 
-		msg := fmt.Sprintf(
-			"%s has made the advancement [%s]",
-			ev.Player,
-			ev.Message,
+		// Mirror Minecraft's chat wording for the advancement type
+		// (task, goal, or challenge) instead of a generic announcement.
+		phrase := advancementPhrases[ev.Kind]
+		if phrase == "" {
+			phrase = advancementPhrases[logtail.KindAdvancement]
+		}
+
+		plain := fmt.Sprintf("%s has %s [%s]", ev.Player, phrase, ev.Message)
+		htmlBody := fmt.Sprintf(
+			"%s has %s <strong>[%s]</strong>",
+			html.EscapeString(ev.Player),
+			phrase,
+			html.EscapeString(ev.Message),
 		)
 
-		if err := b.matrix.SendNotice(ctx, msg); err != nil {
+		if err := b.matrix.SendNoticeHTML(ctx, plain, htmlBody); err != nil {
 			b.log.Error("forward advancement to matrix", "error", err)
 		}
 

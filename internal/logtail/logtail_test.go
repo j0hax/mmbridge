@@ -17,6 +17,7 @@ func TestParseLine(t *testing.T) {
 		wantType    EventType
 		wantPlayer  string
 		wantMessage string
+		wantKind    string
 	}{
 		{
 			name:        "chat",
@@ -57,6 +58,23 @@ func TestParseLine(t *testing.T) {
 			wantType:    EventAdvancement,
 			wantPlayer:  "Steve",
 			wantMessage: "Stone Age",
+			wantKind:    KindAdvancement,
+		},
+		{
+			name:        "goal",
+			line:        `[12:34:56] [Server thread/INFO]: Steve has reached the goal [Beaconator]`,
+			wantType:    EventAdvancement,
+			wantPlayer:  "Steve",
+			wantMessage: "Beaconator",
+			wantKind:    KindGoal,
+		},
+		{
+			name:        "goal with system chat prefix",
+			line:        `[12:34:56] [Server thread/INFO]: System chat: j0hax has reached the goal [Beaconator]`,
+			wantType:    EventAdvancement,
+			wantPlayer:  "j0hax",
+			wantMessage: "Beaconator",
+			wantKind:    KindGoal,
 		},
 		{
 			name:        "challenge",
@@ -64,6 +82,7 @@ func TestParseLine(t *testing.T) {
 			wantType:    EventAdvancement,
 			wantPlayer:  "Steve",
 			wantMessage: "Monsters Hunted",
+			wantKind:    KindChallenge,
 		},
 		{
 			name:        "server say",
@@ -118,6 +137,9 @@ func TestParseLine(t *testing.T) {
 			}
 			if ev.Message != tt.wantMessage {
 				t.Errorf("Message = %q, want %q", ev.Message, tt.wantMessage)
+			}
+			if ev.Kind != tt.wantKind {
+				t.Errorf("Kind = %q, want %q", ev.Kind, tt.wantKind)
 			}
 			if ev.RawLine != tt.line {
 				t.Errorf("RawLine = %q, want %q", ev.RawLine, tt.line)
