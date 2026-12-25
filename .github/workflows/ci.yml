@@ -16,6 +16,10 @@ jobs:
   go:
     name: Go checks
     runs-on: ubuntu-latest
+    env:
+      # mautrix >= 0.34 imports the experimental encoding/json/v2, which
+      # Go 1.26 only exposes when the jsonv2 experiment is enabled.
+      GOEXPERIMENT: jsonv2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

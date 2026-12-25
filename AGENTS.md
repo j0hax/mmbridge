@@ -48,6 +48,12 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 - Registration generation hardcodes the appservice URL as
   `http://localhost<listen_address>` in `cmd/mmbridge/main.go`. Adjust that if
   the homeserver cannot reach the bridge via localhost.
+- `mautrix` >= 0.34 imports the experimental `encoding/json/v2`. Builds need
+  `GOEXPERIMENT=jsonv2` until Go makes jsonv2 the default; it is set in
+  `flake.nix` (`env.GOEXPERIMENT`) and in the CI `go` job env.
+- A `buildGoModule` compile failure can still exit 0 and produce an empty
+  package (no `bin/`). After `nix build`, verify `result/bin/mmbridge` exists
+  instead of trusting the exit status alone.
 - `tellraw` JSON is assembled manually in `bridge.go`; preserve string escaping
   when changing message text.
 - Config changes usually need to be mirrored in three places:
