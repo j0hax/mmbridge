@@ -1,0 +1,110 @@
+# Release automation. On every push to main, release-please summarizes the
+# conventional commits since the last release into a release PR. Merging that
+# PR tags vX.Y.Z and publishes a GitHub release; the build matrix then
+# cross-compiles static (CGO_ENABLED=0) binaries for that tag and uploads
+# them to the release together with SHA256SUMS checksums.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write       # release PR, tag, release, assets
+  pull-requests: write  # release PR
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release-please:
+    name: Release PR / tag
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+        with:
+          release-type: go
+
+  build:
+    name: ${{ matrix.goos }}/${{ matrix.arch }}
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux,   arch: amd64, goarch: amd64, archive: tar.gz, ext: "" }
+          - { goos: linux,   arch: arm64, goarch: arm64, archive: tar.gz, ext: "" }
+          - { goos: linux,   arch: armv6, goarch: arm, goarm: "6", archive: tar.gz, ext: "" }
+          - { goos: linux,   arch: armv7, goarch: arm, goarm: "7", archive: tar.gz, ext: "" }
+          - { goos: darwin,  arch: amd64, goarch: amd64, archive: tar.gz, ext: "" }
+          - { goos: darwin,  arch: arm64, goarch: arm64, archive: tar.gz, ext: "" }
+          - { goos: windows, arch: amd64, goarch: amd64, archive: zip, ext: ".exe" }
+          - { goos: windows, arch: arm64, goarch: arm64, archive: zip, ext: ".exe" }
+    env:
+      # Fully static binaries; mmbridge is pure Go, so no CGO is needed.
+      CGO_ENABLED: "0"
+      # mautrix >= 0.34 imports the experimental encoding/json/v2, which Go
+      # 1.26 only exposes with this experiment (same env as CI and flake.nix).
+      GOEXPERIMENT: jsonv2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          # Only meaningful for GOARCH=arm; ignored for other GOARCH values.
+          GOARM: ${{ matrix.goarm || '7' }}
+        run: go build -trimpath -ldflags "-s -w" -o "dist/mmbridge${{ matrix.ext }}" ./cmd/mmbridge
+      - name: Package
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          ARCH: ${{ matrix.arch }}
+          OS_NAME: ${{ matrix.goos }}
+          EXT: ${{ matrix.ext }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          dir="dist/mmbridge-${TAG}-${OS_NAME}-${ARCH}"
+          mkdir "${dir}"
+          cp "dist/mmbridge${EXT}" README.md LICENSE "${dir}/"
+          case "${ARCHIVE}" in
+            zip) (cd dist && zip -qr "$(basename "${dir}").zip" "$(basename "${dir}")") ;;
+            *)   (cd dist && tar czf "$(basename "${dir}").tar.gz" "$(basename "${dir}")") ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mmbridge-${{ matrix.goos }}-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    name: Upload release assets
+    needs: [release-please, build]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mmbridge-*
+          merge-multiple: true
+          path: dist
+      - name: Generate checksums
+        run: cd dist && sha256sum mmbridge-* > SHA256SUMS
+      - name: Upload assets to the release
+        run: gh release upload "${TAG}" dist/* --clobber
