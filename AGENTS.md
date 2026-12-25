@@ -82,19 +82,22 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 
 ## Releases
 
-- `.github/workflows/release.yml` runs release-please (`release-type: go`) on
-  pushes to main. It summarizes conventional commits into a release PR;
-  merging that PR tags `vX.Y.Z` and publishes a GitHub release, after which
-  the same workflow cross-compiles static binaries (`CGO_ENABLED=0`,
-  `GOEXPERIMENT=jsonv2`) and uploads them with a `SHA256SUMS` file. Targets:
-  Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows amd64/arm64
-  (`.tar.gz` except Windows, which uses `.zip`).
+- `.github/workflows/release.yml` runs release-please in manifest mode
+  (`release-please-config.json` + `.release-please-manifest.json`, release
+  type `go`) on pushes to main. It summarizes conventional commits into a
+  release PR; merging that PR tags `vX.Y.Z` and publishes a GitHub release,
+  after which the same workflow cross-compiles static binaries
+  (`CGO_ENABLED=0`, `GOEXPERIMENT=jsonv2`) and uploads them with a
+  `SHA256SUMS` file. Targets: Linux amd64/arm64/armv6/armv7, macOS
+  amd64/arm64, Windows amd64/arm64 (`.tar.gz` except Windows, which uses
+  `.zip`).
 - The version bump comes from commit types: `feat` -> minor, `fix` -> patch,
   `!`/`BREAKING CHANGE` -> major; other types release nothing. This is why
   Conventional Commits are mandatory.
-- The first release is 1.0.0 (release-please default). `version = "0.1.0"` in
-  `flake.nix` is not updated by the release workflow; bump it by hand if the
-  Nix package version should track releases.
+- The first release is 0.1.0 (`initial-version` in
+  `release-please-config.json`; `.release-please-manifest.json` starts at
+  `0.0.0`). Release PRs also bump `version` in `flake.nix`, which carries the
+  `# x-release-please-version` marker for that purpose.
 
 ## Conventions
 

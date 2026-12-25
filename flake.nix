@@ -21,7 +21,7 @@
         packages = {
           mmbridge = pkgs.buildGoModule {
             pname = "mmbridge";
-            version = "0.1.0";
+            version = "0.1.0"; # x-release-please-version
             src = ./.;
             vendorHash = "sha256-mlvFQITLCV87TCII7WbZaDrTqtPdt2vqhOqjAs1DzGo=";
             subPackages = [ "cmd/mmbridge" ];
