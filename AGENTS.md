@@ -87,3 +87,6 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 - CI (`.github/workflows/ci.yml`) runs `go vet`, the gofmt check, `go test`,
   and `nix build` on pull requests and pushes to main. No lint configuration
   exists beyond gofmt/go vet.
+- Always use Conventional Commits (https://www.conventionalcommits.org/en/v1.0.0/)
+  for commit messages, e.g. `fix(config): fall back to FIFO when RCON address
+  is unset`. See `CONTRIBUTING.md`.
