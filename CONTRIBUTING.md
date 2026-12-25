@@ -23,10 +23,12 @@ fix(config): fall back to FIFO when RCON address is unset
 
 Releases are automated with
 [release-please](https://github.com/googleapis/release-please-action). It reads
-Conventional Commits on `main`, opens a release PR that updates `CHANGELOG.md`,
-and — once the PR is merged — publishes a GitHub release with prebuilt,
-statically linked binaries for Linux (amd64, arm64, armv6, armv7), macOS
-(amd64, arm64), and Windows (amd64, arm64), plus `SHA256SUMS` checksums.
+Conventional Commits on `main`, opens a release PR that updates `CHANGELOG.md`
+and the `version` in `flake.nix`, and — once the PR is merged — publishes a
+GitHub release with prebuilt, statically linked binaries for Linux (amd64,
+arm64, armv6, armv7), macOS (amd64, arm64), and Windows (amd64, arm64), plus
+`SHA256SUMS` checksums. The first release is 0.1.0; later versions bump from
+there.
 
 Commit types therefore control releases and version numbers:
 
