@@ -19,6 +19,21 @@ feat(matrix): support media relaying
 fix(config): fall back to FIFO when RCON address is unset
 ```
 
+## Releases
+
+Releases are automated with
+[release-please](https://github.com/googleapis/release-please-action). It reads
+Conventional Commits on `main`, opens a release PR that updates `CHANGELOG.md`,
+and — once the PR is merged — publishes a GitHub release with prebuilt,
+statically linked binaries for Linux (amd64, arm64, armv6, armv7), macOS
+(amd64, arm64), and Windows (amd64, arm64), plus `SHA256SUMS` checksums.
+
+Commit types therefore control releases and version numbers:
+
+- `feat:` bumps the minor version, `fix:` bumps the patch version.
+- `feat!:` (or a `BREAKING CHANGE:` footer) bumps the major version.
+- `docs:`, `chore:`, `ci:`, `test:`, and similar types do not trigger a release.
+
 ## Building and testing
 
 - Build: `go build ./cmd/mmbridge/`

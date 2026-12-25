@@ -80,6 +80,22 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   still be updated by hand; the CI `Nix build` job fails until then, which
   blocks the auto-merge.
 
+## Releases
+
+- `.github/workflows/release.yml` runs release-please (`release-type: go`) on
+  pushes to main. It summarizes conventional commits into a release PR;
+  merging that PR tags `vX.Y.Z` and publishes a GitHub release, after which
+  the same workflow cross-compiles static binaries (`CGO_ENABLED=0`,
+  `GOEXPERIMENT=jsonv2`) and uploads them with a `SHA256SUMS` file. Targets:
+  Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows amd64/arm64
+  (`.tar.gz` except Windows, which uses `.zip`).
+- The version bump comes from commit types: `feat` -> minor, `fix` -> patch,
+  `!`/`BREAKING CHANGE` -> major; other types release nothing. This is why
+  Conventional Commits are mandatory.
+- The first release is 1.0.0 (release-please default). `version = "0.1.0"` in
+  `flake.nix` is not updated by the release workflow; bump it by hand if the
+  Nix package version should track releases.
+
 ## Conventions
 
 - Go module import path is `github.com/johannes/mmbridge` even though the Git
