@@ -1,37 +1,45 @@
+# CI for pull requests (including Dependabot updates) and pushes to main.
+# Runs the Go checks documented in AGENTS.md plus a Nix build so that a stale
+# `vendorHash` in flake.nix (which go.mod/go.sum changes can invalidate) fails
+# the PR instead of breaking the Nix build after an auto-merge.
 name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  go:
+    name: Go checks
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
-
-      - name: Run go vet
+      - name: Vet
         run: go vet ./...
-
-      - name: Run tests
-        run: go test ./...
-
-      - name: Check gofmt
+      - name: Check formatting
         run: |
-          if [ "$(gofmt -l .)" ]; then
-            echo "gofmt would modify files:"
-            gofmt -l .
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Files need gofmt: $unformatted"
             exit 1
           fi
-
+      - name: Test
+        run: go test ./...
       - name: Build
         run: go build ./...
+
+  nix:
+    name: Nix build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Build
+        run: nix build

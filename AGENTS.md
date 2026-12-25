@@ -9,7 +9,7 @@ code lives under `internal/`.
 ## Commands
 
 - Build: `go build ./cmd/mmbridge/`
-- Verify: `go vet ./... && gofmt -l .` (gofmt output must be empty) then `go test ./...` (there are currently no test files)
+- Verify: `go vet ./... && gofmt -l .` (gofmt output must be empty) then `go test ./...`
 - Run: `./mmbridge -config config.yaml -log-level debug`
 - Generate Matrix appservice registration: `./mmbridge -config config.yaml -generate-reg > registration.yaml`
 - Nix: `nix build` or `nix develop`. `flake.nix` pins `vendorHash`; update it whenever `go.mod`/`go.sum` change or Nix reports a hash mismatch.
@@ -57,9 +57,27 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 - `mmbridge` and `result` in the repo root are build artifacts (ignored); do not
   edit or commit them.
 
+## Dependency automation
+
+- `.github/dependabot.yml` enables weekly version updates for the `gomod` and
+  `github-actions` ecosystems. Dependabot does not support Nix flakes, so
+  `.github/workflows/flake-update.yml` refreshes `flake.lock` weekly (Mondays
+  06:00 UTC) and opens its own PR.
+- `.github/workflows/dependabot-auto-merge.yml` approves and enables squash
+  auto-merge on every Dependabot PR (version and security updates); the
+  flake-update workflow does the same for its own PR. Both require the repo
+  setting "Allow auto-merge"; PRs merge once branch protection requirements
+  are met.
+- Workflow actions are pinned by commit SHA. Dependabot's `github-actions`
+  ecosystem keeps the pins updated.
+- When Dependabot changes `go.mod`/`go.sum`, `vendorHash` in `flake.nix` must
+  still be updated by hand; the CI `Nix build` job fails until then, which
+  blocks the auto-merge.
+
 ## Conventions
 
 - Go module import path is `github.com/johannes/mmbridge` even though the Git
   remote is `j0hax/mmbridge`; use the module path for imports.
-- No CI or lint configuration exists. `gofmt` and `go vet` are the available
-  automated checks.
+- CI (`.github/workflows/ci.yml`) runs `go vet`, the gofmt check, `go test`,
+  and `nix build` on pull requests and pushes to main. No lint configuration
+  exists beyond gofmt/go vet.
