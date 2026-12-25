@@ -1,0 +1,17 @@
+# Dependabot keeps every dependency it supports in this repository up to date.
+# Nix flakes are not a supported ecosystem; flake.lock is refreshed by the
+# scheduled "Update flake.lock" workflow instead.
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/keeping-your-dependencies-updated-automatically
+version: 2
+updates:
+  # Go module dependencies (go.mod / go.sum)
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+
+  # GitHub Actions used by the workflows in .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

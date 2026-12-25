@@ -1,0 +1,59 @@
+# Dependabot does not support Nix flakes, so flake.lock is refreshed on a
+# weekly schedule instead. The resulting pull request is built and then
+# approved and set to auto-merge, exactly like the Dependabot updates.
+#
+# Requires "Allow auto-merge" to be enabled under Settings -> General ->
+# Pull Requests.
+name: Update flake.lock
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-flake-lock:
+    runs-on: ubuntu-latest
+    # Never run this scheduled job on forks.
+    if: github.repository == 'j0hax/mmbridge'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Update flake.lock
+        id: update
+        uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
+        with:
+          pr-title: "chore(deps): update flake.lock"
+          pr-commit-message: "chore(deps): update flake.lock"
+
+      # Branches pushed with GITHUB_TOKEN do not trigger CI, so validate the
+      # update here before it can be merged.
+      - name: Build the update
+        if: steps.update.outputs.pull-request-number != ''
+        run: |
+          gh pr checkout "${{ steps.update.outputs.pull-request-number }}"
+          nix build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Best-effort, same as in dependabot-auto-merge.yml.
+      - name: Approve the update PR
+        if: steps.update.outputs.pull-request-number != ''
+        continue-on-error: true
+        run: gh pr review --approve "$PR_URL"
+        env:
+          PR_URL: ${{ steps.update.outputs.pull-request-url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge for the update PR
+        if: steps.update.outputs.pull-request-number != ''
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ steps.update.outputs.pull-request-url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
