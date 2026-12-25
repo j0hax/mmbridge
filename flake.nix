@@ -23,7 +23,7 @@
             pname = "mmbridge";
             version = "0.1.0";
             src = ./.;
-            vendorHash = "sha256-G8Q/mRPpoyZs4Vm0ZUNEGKwr7S9RY9Tj2xhMf/SRcKc=";
+            vendorHash = "sha256-mlvFQITLCV87TCII7WbZaDrTqtPdt2vqhOqjAs1DzGo=";
             subPackages = [ "cmd/mmbridge" ];
             meta = {
               description = "Minecraft to Matrix chat bridge using RCON and the Matrix Application Service API";
