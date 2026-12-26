@@ -1,0 +1,15 @@
+# Configuration for the release notes that GitHub generates
+# (gh release create --generate-notes in release.yml). Categories are picked
+# from pull request labels; unlabeled pull requests and commits pushed
+# directly to main fall through to "Other changes". The first matching
+# category wins, so the catch-all must stay last.
+changelog:
+  categories:
+    - title: New features
+      labels: [enhancement, feat]
+    - title: Bug fixes
+      labels: [bug, fix]
+    - title: Dependency updates
+      labels: [dependencies]
+    - title: Other changes
+      labels: ["*"]
