@@ -35,7 +35,15 @@ auto-generated notes, and uploads the archives plus `SHA256SUMS` checksums.
 
 The version number comes from the tag itself, not from commit types.
 Conventional Commits remain the required commit style; GitHub uses them to
-group the auto-generated release notes.
+generate the release notes. Pull requests can additionally be labeled
+(`feat`, `bug`, `dependencies`) to land in the matching section of the notes
+(see `.github/release.yml`); unlabeled pull requests and direct commits are
+grouped under "Other changes".
+
+The workflow also keeps the Nix package in sync: after publishing, it commits
+`chore(flake): bump version to vX.Y.Z` to `main`, updating the `version`
+attribute in `flake.nix` (a no-op when it already matches). No further manual
+steps are needed to publish a release.
 
 ## Building and testing
 

@@ -1,7 +1,8 @@
 # Release automation. Pushing a vX.Y.Z tag builds static (CGO_ENABLED=0)
 # binaries from the tagged commit and publishes them on a GitHub release
 # together with SHA256SUMS checksums. The tag itself decides the version;
-# release notes are generated from the commit history.
+# release notes are generated from the commit history. After publishing, the
+# flake-bump job commits the new version into flake.nix on main.
 #
 #   git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
 name: Release
@@ -99,3 +100,51 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
           gh release upload "$TAG" dist/*.tar.gz dist/*.zip dist/SHA256SUMS --clobber
+
+  flake-bump:
+    name: Bump version in flake.nix
+    needs: upload
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set flake.nix version to the released tag
+        run: |
+          version="${TAG#v}"
+          # Replace the buildGoModule version attribute only; the anchored
+          # pattern cannot touch vendorHash or any other line.
+          sed -E -i \
+            's|^([[:space:]]*version = ")[0-9]+[.0-9]*(";[[:space:]]*)$|\1'"${version}"'\2|' \
+            flake.nix
+          if ! grep -q "version = \"${version}\";" flake.nix; then
+            echo "::error::flake.nix does not contain the expected 'version = \"${version}\";' attribute; the bump script needs updating."
+            exit 1
+          fi
+          if git diff --quiet -- flake.nix; then
+            echo "flake.nix already at version ${version}; nothing to do."
+            exit 0
+          fi
+      - name: Commit and push the bump
+        # The push uses the workflow's GITHUB_TOKEN, which by design does not
+        # trigger other workflows, so no [skip ci] marker is needed. This
+        # works because main is not protected; if branch protection is ever
+        # added, replace this with a PAT-based PR so that required checks can
+        # still run.
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flake.nix
+          git commit -m "chore(flake): bump version to ${TAG}"
+          # Retry once in case main moved between the tag and this push.
+          for attempt in 1 2; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "push rejected (attempt ${attempt}); rebasing onto the new main"
+            git pull --rebase origin main
+          done
+          echo "::error::could not push the flake.nix bump to main"
+          exit 1

@@ -93,8 +93,13 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   tag chooses the version; commit types do not influence version numbers.
   Conventional Commits are still mandatory (see Conventions) and feed the
   auto-generated release notes.
-- `version = "0.1.0"` in `flake.nix` is not updated by the release workflow;
-  bump it by hand if the Nix package version should track releases.
+- After publishing, the same workflow commits
+  `chore(flake): bump version to vX.Y.Z` to `main`, setting the
+  `buildGoModule` version in `flake.nix` (a no-op when it already matches).
+  The push uses the workflow's `GITHUB_TOKEN` and does not re-trigger CI;
+  this only works while `main` is unprotected. If branch protection is ever
+  added, switch that job to a PAT-based PR: a `GITHUB_TOKEN`-created PR
+  would not run the required checks and would never auto-merge.
 
 ## Conventions
 
