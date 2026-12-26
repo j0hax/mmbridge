@@ -82,19 +82,19 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 
 ## Releases
 
-- `.github/workflows/release.yml` runs release-please (`release-type: go`) on
-  pushes to main. It summarizes conventional commits into a release PR;
-  merging that PR tags `vX.Y.Z` and publishes a GitHub release, after which
-  the same workflow cross-compiles static binaries (`CGO_ENABLED=0`,
-  `GOEXPERIMENT=jsonv2`) and uploads them with a `SHA256SUMS` file. Targets:
-  Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows amd64/arm64
+- `.github/workflows/release.yml` triggers on any pushed `v*` tag. It
+  cross-compiles static binaries (`CGO_ENABLED=0`, `GOEXPERIMENT=jsonv2`)
+  from the tagged commit, publishes a GitHub release with auto-generated
+  notes, and uploads the archives with a `SHA256SUMS` file. Targets: Linux
+  amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows amd64/arm64
   (`.tar.gz` except Windows, which uses `.zip`).
-- The version bump comes from commit types: `feat` -> minor, `fix` -> patch,
-  `!`/`BREAKING CHANGE` -> major; other types release nothing. This is why
-  Conventional Commits are mandatory.
-- The first release is 1.0.0 (release-please default). `version = "0.1.0"` in
-  `flake.nix` is not updated by the release workflow; bump it by hand if the
-  Nix package version should track releases.
+- Create a release by tagging a main commit that already contains the release
+  workflow: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`. The
+  tag chooses the version; commit types do not influence version numbers.
+  Conventional Commits are still mandatory (see Conventions) and feed the
+  auto-generated release notes.
+- `version = "0.1.0"` in `flake.nix` is not updated by the release workflow;
+  bump it by hand if the Nix package version should track releases.
 
 ## Conventions
 

@@ -21,18 +21,21 @@ fix(config): fall back to FIFO when RCON address is unset
 
 ## Releases
 
-Releases are automated with
-[release-please](https://github.com/googleapis/release-please-action). It reads
-Conventional Commits on `main`, opens a release PR that updates `CHANGELOG.md`,
-and — once the PR is merged — publishes a GitHub release with prebuilt,
-statically linked binaries for Linux (amd64, arm64, armv6, armv7), macOS
-(amd64, arm64), and Windows (amd64, arm64), plus `SHA256SUMS` checksums.
+Releases are driven by git tags. To publish a release, tag a commit that is
+already on `main` (and contains the release workflow) and push the tag:
 
-Commit types therefore control releases and version numbers:
+```
+git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
+```
 
-- `feat:` bumps the minor version, `fix:` bumps the patch version.
-- `feat!:` (or a `BREAKING CHANGE:` footer) bumps the major version.
-- `docs:`, `chore:`, `ci:`, `test:`, and similar types do not trigger a release.
+The release workflow then builds statically linked binaries for Linux
+(amd64, arm64, armv6, armv7), macOS (amd64, arm64), and Windows (amd64,
+arm64) from the tagged commit, publishes a GitHub release with
+auto-generated notes, and uploads the archives plus `SHA256SUMS` checksums.
+
+The version number comes from the tag itself, not from commit types.
+Conventional Commits remain the required commit style; GitHub uses them to
+group the auto-generated release notes.
 
 ## Building and testing
 
