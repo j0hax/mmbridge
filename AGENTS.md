@@ -17,6 +17,10 @@ code lives under `internal/`.
 - Nix: `nix build` or `nix develop`; `nix flake check` builds the package and
   runs the flake checks. `flake.nix` pins `vendorHash`; update it whenever
   `go.mod`/`go.sum` change or Nix reports a hash mismatch.
+- Docker: `docker build -t mmbridge .` builds the image; publish it to
+  ghcr.io by pushing (CI's `.github/workflows/docker-publish.yml`) or run
+  `goreleaser`-style checks locally. See the README's Docker section for
+  runtime mounts.
 
 The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 `config.yaml` is not covered by `.gitignore`; do not commit real tokens.
@@ -51,6 +55,12 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   Markdown or arbitrary Minecraft formatting.
 - `internal/mojang` fetches skins/faces for ghost avatars and requires outbound
   internet access.
+- `Dockerfile` compiles a static binary in a `golang` stage (`GOEXPERIMENT=jsonv2`
+  is required there too) and copies it into `gcr.io/distroless/static-debian12:nonroot`,
+  which already bundles CA certificates. Its `VERSION` build arg feeds the
+  `-version` output. `.github/workflows/docker-publish.yml` publishes the
+  image to ghcr.io on main pushes, `v*` tags and PRs (build-only), and
+  rebuilds it weekly; published images are cosign-signed.
 
 ## Gotchas
 
@@ -123,6 +133,11 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   the binary via ldflags, so no version-bump automation exists or is needed.
   Release binaries get the tag version through goreleaser's ldflags; the
   Docker build injects its `VERSION` build arg the same way.
+
+- A tag push additionally triggers `.github/workflows/docker-publish.yml`,
+  which publishes the container image to `ghcr.io/j0hax/mmbridge` with
+  `X.Y.Z`/`X.Y`/`X`/`latest` image tags and cosign-signs it. Pushes to
+  `main` publish `latest`; pull requests build without pushing.
 
 ## Conventions
 
