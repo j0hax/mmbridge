@@ -1,13 +1,17 @@
 # CI for pull requests (including Dependabot updates) and pushes to main.
-# Runs the Go checks documented in AGENTS.md plus a Nix build so that a stale
-# `vendorHash` in flake.nix (which go.mod/go.sum changes can invalidate) fails
-# the PR instead of breaking the Nix build after an auto-merge.
+# The Go job runs the checks documented in AGENTS.md. The Nix job runs
+# `nix flake check`, which builds the package and runs every check the flake
+# defines (the NixOS module probe). A go.mod/go.sum update that invalidates
+# the `vendorHash` in flake.nix fails here instead of breaking `nix build`
+# for users — and on pull requests the failure is auto-corrected: see the
+# "Fix vendorHash mismatches" step.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,15 +39,54 @@ jobs:
             exit 1
           fi
       - name: Test
-        run: go test ./...
+        # The race detector needs cgo, which ubuntu-latest runners have.
+        run: go test -race ./...
       - name: Build
         run: go build ./...
 
   nix:
     name: Nix build
     runs-on: ubuntu-latest
+    permissions:
+      # contents: write lets the fix step below push auto-fixed vendorHash
+      # values to the PR branch. Fork pull requests still get a read-only
+      # token and skip the fix; Dependabot and same-repo branch PRs are the
+      # intended users.
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-      - name: Build
-        run: nix build
+      - name: Install Nix
+        # determinate-nix-action wraps nix-installer-action with
+        # `determinate: true`, which installs the Determinate daemon and
+        # the `determinate-nixd` CLI the fix step below needs.
+        uses: DeterminateSystems/determinate-nix-action@d7938fe2aac02e4b32c5bbe01c7d508b2479ecdb # v3.26.0
+      - name: Flake check
+        # Builds the package and runs every check the flake defines
+        # (the NixOS module probe).
+        run: nix flake check
+      - name: Fix vendorHash mismatches
+        # PR-only: a push to main has no PR branch to push a fix to. The
+        # default checkout is the PR's merge ref, so switch to the head
+        # commit first; determinate-nixd then re-runs the failing build,
+        # extracts the expected hash and patches flake.nix. It is a no-op
+        # (no diff, no push) when the failure is not a hash mismatch, so
+        # unrelated breakage just stays red.
+        # Note: GitHub holds the runs triggered by this GITHUB_TOKEN push
+        # for approval ("action_required") — approve them on the PR page.
+        # A PAT or GitHub App token for the push would skip that, at the
+        # cost of a secret Dependabot runs must access.
+        if: failure() && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+        run: |
+          git stash --include-untracked
+          git fetch --depth=1 origin "$GITHUB_HEAD_REF"
+          git checkout -B "$GITHUB_HEAD_REF" "${{ github.event.pull_request.head.sha }}"
+          determinate-nixd fix hashes --auto-apply
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add --update --ignore-removal .
+            git commit -m "[dependabot skip] Automatically fix vendorHash"
+            git push origin "$GITHUB_HEAD_REF"
+          fi
+          git checkout -
+          git stash pop || true

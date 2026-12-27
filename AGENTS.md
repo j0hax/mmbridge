@@ -12,7 +12,9 @@ code lives under `internal/`.
 - Verify: `go vet ./... && gofmt -l .` (gofmt output must be empty) then `go test ./...`
 - Run: `./mmbridge -config config.yaml -log-level debug`
 - Generate Matrix appservice registration: `./mmbridge -config config.yaml -generate-reg > registration.yaml`
-- Nix: `nix build` or `nix develop`. `flake.nix` pins `vendorHash`; update it whenever `go.mod`/`go.sum` change or Nix reports a hash mismatch.
+- Nix: `nix build` or `nix develop`; `nix flake check` builds the package and
+  runs the flake checks. `flake.nix` pins `vendorHash`; update it whenever
+  `go.mod`/`go.sum` change or Nix reports a hash mismatch.
 
 The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 `config.yaml` is not covered by `.gitignore`; do not commit real tokens.
@@ -71,34 +73,49 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 ## Dependency automation
 
 - `.github/dependabot.yml` enables weekly version updates for the `gomod` and
-  `github-actions` ecosystems. Dependabot does not support Nix flakes, so
-  `.github/workflows/flake-update.yml` refreshes `flake.lock` weekly (Mondays
-  06:00 UTC) and opens its own PR.
+  `github-actions` ecosystems plus the `nix` ecosystem (Mondays), which
+  replaces the former `flake-update.yml` workflow: Dependabot now opens the
+  `flake.lock` update PRs itself. All `gomod` updates are grouped into one PR
+  per batch, so each batch costs a single `vendorHash` fix instead of one per
+  dependency.
 - `.github/workflows/dependabot-auto-merge.yml` approves and enables squash
-  auto-merge on every Dependabot PR (version and security updates); the
-  flake-update workflow does the same for its own PR. Both require the repo
-  setting "Allow auto-merge"; PRs merge once branch protection requirements
-  are met.
+  auto-merge on every Dependabot PR (version and security updates,
+  ecosystem-agnostic). It requires the repo setting "Allow auto-merge"; PRs
+  merge once branch protection requirements are met.
 - Workflow actions are pinned by commit SHA. Dependabot's `github-actions`
   ecosystem keeps the pins updated.
-- When Dependabot changes `go.mod`/`go.sum`, `vendorHash` in `flake.nix` must
-  still be updated by hand; the CI `Nix build` job fails until then, which
-  blocks the auto-merge.
+- When a PR changes `go.mod`/`go.sum`, the `vendorHash` in `flake.nix`
+  usually breaks. The CI `Nix build` job detects this and its
+  "Fix vendorHash mismatches" step (PRs only, non-fork) pushes a
+  `[dependabot skip] Automatically fix vendorHash` commit to the PR branch;
+  the follow-up run it triggers is held for manual approval on the PR page
+  ("action_required"). For local builds, update `vendorHash` by hand with
+  the hash Nix reports.
 
 ## Releases
 
-- `.github/workflows/release.yml` triggers on any pushed `v*` tag. It
-  cross-compiles static binaries (`CGO_ENABLED=0`, `GOEXPERIMENT=jsonv2`)
-  from the tagged commit, publishes a GitHub release with auto-generated
-  notes, and uploads the archives with a `SHA256SUMS` file. Targets: Linux
-  amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows amd64/arm64
-  (`.tar.gz` except Windows, which uses `.zip`).
+- Release builds use GoReleaser (`.goreleaser.yaml`, schema v2).
+  `.github/workflows/release.yml` triggers on any pushed `v*` tag: the
+  goreleaser `before` hook runs `go test ./...` (CI does not run on tag
+  pushes, so this is the safety net), then goreleaser cross-compiles static
+  binaries (`CGO_ENABLED=0`, `-trimpath`; `GOEXPERIMENT=jsonv2` comes from
+  the workflow env), wraps each binary with README and LICENSE into
+  `mmbridge-vX.Y.Z-<os>-<arch>[v<goarm>].tar.gz` (`.zip` on Windows), and
+  publishes a GitHub release with a commit changelog, a header table
+  explaining which archive belongs to which system, and a `SHA256SUMS`
+  file. Targets: Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows
+  amd64/arm64.
+- A manual workflow run (`workflow_dispatch`) performs a `--snapshot`
+  build instead — the whole pipeline without publishing — and uploads the
+  archives as workflow artifacts, named with the commit SHA
+  (`.IsSnapshot` in the archive `name_template`).
 - Create a release by tagging a main commit that already contains the release
   workflow: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`. The
   tag chooses the version; commit types do not influence version numbers.
   Conventional Commits are still mandatory (see Conventions) and feed the
-  auto-generated release notes.
-- After publishing, the same workflow commits
+  changelog. Validate config changes with `goreleaser check` and a local
+  `goreleaser release --snapshot --clean` dry run before tagging.
+- After publishing, the `flake-bump` job commits
   `chore(flake): bump version to vX.Y.Z` to `main`, setting the
   `buildGoModule` version in `flake.nix` (a no-op when it already matches).
   The push uses the workflow's `GITHUB_TOKEN` and does not re-trigger CI;
@@ -110,8 +127,12 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 
 - Go module import path is `github.com/johannes/mmbridge` even though the Git
   remote is `j0hax/mmbridge`; use the module path for imports.
-- CI (`.github/workflows/ci.yml`) runs `go vet`, the gofmt check, `go test`,
-  and `nix build` on pull requests and pushes to main. No lint configuration
+- CI (`.github/workflows/ci.yml`) runs `go vet`, the gofmt check,
+  `go test -race`, and `go build` in the `Go checks` job, and `nix flake
+  check` in the `Nix build` job, on pull requests and pushes to main. The
+  Nix job validates the package plus the `nixos-module` flake check (a
+  NixOS probe asserting the generated systemd unit and YAML config) and
+  auto-fixes `vendorHash` mismatches on PR branches. No lint configuration
   exists beyond gofmt/go vet.
 - Always use Conventional Commits (https://www.conventionalcommits.org/en/v1.0.0/)
   for commit messages, e.g. `fix(config): fall back to FIFO when RCON address

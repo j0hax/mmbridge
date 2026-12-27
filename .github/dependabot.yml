@@ -1,17 +1,34 @@
 # Dependabot keeps every dependency it supports in this repository up to date.
-# Nix flakes are not a supported ecosystem; flake.lock is refreshed by the
-# scheduled "Update flake.lock" workflow instead.
+# The `nix` ecosystem tracks flake.lock only; refs pinned inside flake.nix
+# (e.g. the nixpkgs branch) are not supported by Dependabot and stay a
+# deliberate manual change.
 # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/keeping-your-dependencies-updated-automatically
 version: 2
 updates:
-  # Go module dependencies (go.mod / go.sum)
+  # Go module dependencies (go.mod / go.sum). All updates are grouped into
+  # one PR per batch, because every go.mod/go.sum change invalidates the
+  # `vendorHash` in flake.nix: one batch then costs a single hash fix by
+  # the Nix job in ci.yml (determinate-nixd) instead of one per dependency.
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: weekly
+    groups:
+      go-modules:
+        patterns:
+          - "*"
 
   # GitHub Actions used by the workflows in .github/workflows
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+
+  # flake.lock: opens a pull request when a flake input has a newer upstream
+  # commit. Weekly on Monday, matching the cadence of the retired
+  # "Update flake.lock" workflow.
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
