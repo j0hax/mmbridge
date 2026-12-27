@@ -94,18 +94,28 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 
 ## Releases
 
-- `.github/workflows/release.yml` triggers on any pushed `v*` tag. It
-  cross-compiles static binaries (`CGO_ENABLED=0`, `GOEXPERIMENT=jsonv2`)
-  from the tagged commit, publishes a GitHub release with auto-generated
-  notes, and uploads the archives with a `SHA256SUMS` file. Targets: Linux
-  amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows amd64/arm64
-  (`.tar.gz` except Windows, which uses `.zip`).
+- Release builds use GoReleaser (`.goreleaser.yaml`, schema v2).
+  `.github/workflows/release.yml` triggers on any pushed `v*` tag: the
+  goreleaser `before` hook runs `go test ./...` (CI does not run on tag
+  pushes, so this is the safety net), then goreleaser cross-compiles static
+  binaries (`CGO_ENABLED=0`, `-trimpath`; `GOEXPERIMENT=jsonv2` comes from
+  the workflow env), wraps each binary with README and LICENSE into
+  `mmbridge-vX.Y.Z-<os>-<arch>[v<goarm>].tar.gz` (`.zip` on Windows), and
+  publishes a GitHub release with a commit changelog, a header table
+  explaining which archive belongs to which system, and a `SHA256SUMS`
+  file. Targets: Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows
+  amd64/arm64.
+- A manual workflow run (`workflow_dispatch`) performs a `--snapshot`
+  build instead — the whole pipeline without publishing — and uploads the
+  archives as workflow artifacts, named with the commit SHA
+  (`.IsSnapshot` in the archive `name_template`).
 - Create a release by tagging a main commit that already contains the release
   workflow: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`. The
   tag chooses the version; commit types do not influence version numbers.
   Conventional Commits are still mandatory (see Conventions) and feed the
-  auto-generated release notes.
-- After publishing, the same workflow commits
+  changelog. Validate config changes with `goreleaser check` and a local
+  `goreleaser release --snapshot --clean` dry run before tagging.
+- After publishing, the `flake-bump` job commits
   `chore(flake): bump version to vX.Y.Z` to `main`, setting the
   `buildGoModule` version in `flake.nix` (a no-op when it already matches).
   The push uses the workflow's `GITHUB_TOKEN` and does not re-trigger CI;
