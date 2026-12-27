@@ -117,13 +117,12 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   Conventional Commits are still mandatory (see Conventions) and feed the
   changelog. Validate config changes with `goreleaser check` and a local
   `goreleaser release --snapshot --clean` dry run before tagging.
-- After publishing, the `flake-bump` job commits
-  `chore(flake): bump version to vX.Y.Z` to `main`, setting the
-  `buildGoModule` version in `flake.nix` (a no-op when it already matches).
-  The push uses the workflow's `GITHUB_TOKEN` and does not re-trigger CI;
-  this only works while `main` is unprotected. If branch protection is ever
-  added, switch that job to a PAT-based PR: a `GITHUB_TOKEN`-created PR
-  would not run the required checks and would never auto-merge.
+- The Nix package version is not pinned to release tags: `flake.nix`
+  derives it from the git revision (`self.shortRev`, falling back to
+  `dirtyShortRev` and `dev` on dirty or non-git trees) and injects it into
+  the binary via ldflags, so no version-bump automation exists or is needed.
+  Release binaries get the tag version through goreleaser's ldflags; the
+  Docker build injects its `VERSION` build arg the same way.
 
 ## Conventions
 
