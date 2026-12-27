@@ -23,7 +23,7 @@
             pname = "mmbridge";
             version = "0.1.0";
             src = ./.;
-            vendorHash = "sha256-mlvFQITLCV87TCII7WbZaDrTqtPdt2vqhOqjAs1DzGo=";
+            vendorHash = "sha256-JSNT5MXITIBuSKLwdYuA4iaYG2x1fT3iMfbo1XmT2Ec=";
             subPackages = [ "cmd/mmbridge" ];
             # mautrix >= 0.34 imports the experimental encoding/json/v2, which
             # Go 1.26 only exposes when the jsonv2 experiment is enabled.

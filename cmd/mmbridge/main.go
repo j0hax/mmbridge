@@ -17,6 +17,8 @@ import (
 	"regexp"
 	"syscall"
 
+	"charm.land/log/v2"
+
 	"github.com/goccy/go-yaml"
 
 	"github.com/johannes/mmbridge/internal/bridge"
@@ -29,23 +31,20 @@ func main() {
 	logLevel := flag.String("log-level", "info", "log level (debug, info, warn, error)")
 	flag.Parse()
 
-	// Set up structured logging.
-	var level slog.Level
-	switch *logLevel {
-	case "debug":
-		level = slog.LevelDebug
-	case "info":
-		level = slog.LevelInfo
-	case "warn":
-		level = slog.LevelWarn
-	case "error":
-		level = slog.LevelError
-	default:
+	// Set up structured logging via charmbracelet/log. Its Logger implements
+	// slog.Handler, so the rest of the code keeps using log/slog and every
+	// record is rendered by charmbracelet/log instead of slog.NewTextHandler.
+	level, err := log.ParseLevel(*logLevel)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "unknown log level %q, using info\n", *logLevel)
-		level = slog.LevelInfo
+		level = log.InfoLevel
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	charmLogger := log.NewWithOptions(os.Stderr, log.Options{
+		Level:           level,
+		ReportTimestamp: true,
+	})
+	logger := slog.New(charmLogger)
 	slog.SetDefault(logger)
 
 	// Load configuration.
