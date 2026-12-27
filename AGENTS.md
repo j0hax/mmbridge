@@ -113,8 +113,7 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   binaries (`CGO_ENABLED=0`, `-trimpath`; `GOEXPERIMENT=jsonv2` comes from
   the workflow env), wraps each binary with README and LICENSE into
   `mmbridge-vX.Y.Z-<os>-<arch>[v<goarm>].tar.gz` (`.zip` on Windows), and
-  publishes a GitHub release with a commit changelog, a header table
-  explaining which archive belongs to which system, and a `SHA256SUMS`
+  publishes a GitHub release with a commit changelog and a `SHA256SUMS`
   file. Targets: Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows
   amd64/arm64.
 - A manual workflow run (`workflow_dispatch`) performs a `--snapshot`
