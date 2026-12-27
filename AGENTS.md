@@ -35,6 +35,11 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   goroutine and failures are logged, not fatal.
 - `internal/config` maps YAML to Go fields. Note the mismatch:
   `relay_server_messages` -> Go field `RelayServer`.
+- Logging output is rendered by `charm.land/log/v2` (charmbracelet/log):
+  `main.go` wraps its Logger as an `slog.Handler` and sets it as the default
+  `log/slog` logger. Keep using `log/slog` inside `internal/`; only `main.go`
+  touches charm's API directly. Styling is disabled automatically when output
+  is not a TTY (e.g. under systemd).
 - Secret precedence: inline values win; `*_file` variants are read only when the
   corresponding inline value is empty.
 - `internal/formatting` intentionally supports only a small Markdown <-> legacy
