@@ -27,7 +27,9 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w
+      # {{.Version}} is the tag without its v prefix; the -version flag
+      # reports it.
+      - -s -w -X main.version={{.Version}}
 
 archives:
   # Same naming as the previous hand-rolled release workflow, so download

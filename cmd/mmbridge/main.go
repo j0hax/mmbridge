@@ -5,6 +5,7 @@
 //
 //	mmbridge -config config.yaml                  # run the bridge
 //	mmbridge -config config.yaml -generate-reg    # generate appservice registration YAML
+//	mmbridge -version                             # print the version and exit
 package main
 
 import (
@@ -25,11 +26,22 @@ import (
 	"github.com/johannes/mmbridge/internal/config"
 )
 
+// version is reported by -version. Release builds override it via ldflags
+// (-X main.version=...): goreleaser injects the release tag, the flake and
+// the Docker build inject the git revision or their VERSION build arg.
+var version = "dev"
+
 func main() {
 	configPath := flag.String("config", "config.yaml", "path to bridge configuration file")
 	generateReg := flag.Bool("generate-reg", false, "generate Matrix appservice registration YAML and exit")
 	logLevel := flag.String("log-level", "info", "log level (debug, info, warn, error)")
+	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("mmbridge %s\n", version)
+		return
+	}
 
 	// Set up structured logging via charmbracelet/log. Its Logger implements
 	// slog.Handler, so the rest of the code keeps using log/slog and every

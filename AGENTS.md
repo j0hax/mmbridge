@@ -11,6 +11,8 @@ code lives under `internal/`.
 - Build: `go build ./cmd/mmbridge/`
 - Verify: `go vet ./... && gofmt -l .` (gofmt output must be empty) then `go test ./...`
 - Run: `./mmbridge -config config.yaml -log-level debug`
+- Version: `./mmbridge -version` prints it (release tag from goreleaser
+  ldflags, git revision in flake builds, `dev` otherwise).
 - Generate Matrix appservice registration: `./mmbridge -config config.yaml -generate-reg > registration.yaml`
 - Nix: `nix build` or `nix develop`; `nix flake check` builds the package and
   runs the flake checks. `flake.nix` pins `vendorHash`; update it whenever
