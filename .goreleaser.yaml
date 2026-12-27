@@ -27,7 +27,9 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w
+      # {{.Version}} is the tag without its v prefix; the -version flag
+      # reports it.
+      - -s -w -X main.version={{.Version}}
 
 archives:
   # Same naming as the previous hand-rolled release workflow, so download
@@ -62,23 +64,3 @@ changelog:
 
 release:
   name_template: 'mmbridge {{ .Tag }}'
-  # Short orientation for the release page: which archive belongs to which
-  # system, where the checksums live, and the NixOS alternative. The header
-  # is prepended to the generated changelog.
-  header: |
-    ## Which file for which system?
-
-    | File | Suitable for |
-    | --- | --- |
-    | `mmbridge-{{ .Tag }}-windows-amd64.zip` | Windows (64-bit) |
-    | `mmbridge-{{ .Tag }}-windows-arm64.zip` | Windows on ARM |
-    | `mmbridge-{{ .Tag }}-darwin-amd64.tar.gz` | Intel Mac |
-    | `mmbridge-{{ .Tag }}-darwin-arm64.tar.gz` | Mac with Apple silicon |
-    | `mmbridge-{{ .Tag }}-linux-amd64.tar.gz` | Linux (64-bit) |
-    | `mmbridge-{{ .Tag }}-linux-arm64.tar.gz` | Linux on ARM64, e.g. Raspberry Pi 4/5 |
-    | `mmbridge-{{ .Tag }}-linux-armv6.tar.gz` | Linux on ARMv6, e.g. older Raspberry Pi |
-    | `mmbridge-{{ .Tag }}-linux-armv7.tar.gz` | Linux on ARMv7 |
-
-    The SHA256 checksums of all files are in `SHA256SUMS`. On NixOS, prefer
-    the `mmbridge` package from this flake (or `nixosModules.mmbridge`)
-    over the archives.

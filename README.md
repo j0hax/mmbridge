@@ -102,6 +102,22 @@ Secrets are loaded via systemd `LoadCredential` and never enter the Nix store. P
 go build ./cmd/mmbridge/
 ```
 
+### Docker
+
+Images are published to `ghcr.io/j0hax/mmbridge`: `latest` follows `main`, release tags get `X.Y.Z` (plus `X.Y`/`X`), and a weekly rebuild keeps the image current with patched base images. Every published image is signed with [cosign](https://github.com/sigstore/cosign).
+
+The image is distroless and runs as an unprivileged user; mount the configuration and the server log:
+
+```sh
+docker run -d --name mmbridge \
+  -v ./config.yaml:/config.yaml:ro \
+  -v /var/lib/minecraft/logs/latest.log:/minecraft/logs/latest.log:ro \
+  ghcr.io/j0hax/mmbridge:latest \
+  -config /config.yaml
+```
+
+RCON is the recommended transport for containers: FIFO mode needs a named pipe shared with the Minecraft server container via a volume, which is awkward to set up. The homeserver reaches the appservice listener over the network — make sure that port is reachable from the homeserver (publish it if the homeserver runs outside the container network).
+
 ## Manual setup
 
 1. **Enable RCON** on your Minecraft server in `server.properties` *or* configure a Pipe to `stdin` (default on NixOS)

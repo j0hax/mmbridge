@@ -11,10 +11,16 @@ code lives under `internal/`.
 - Build: `go build ./cmd/mmbridge/`
 - Verify: `go vet ./... && gofmt -l .` (gofmt output must be empty) then `go test ./...`
 - Run: `./mmbridge -config config.yaml -log-level debug`
+- Version: `./mmbridge -version` prints it (release tag from goreleaser
+  ldflags, git revision in flake builds, `dev` otherwise).
 - Generate Matrix appservice registration: `./mmbridge -config config.yaml -generate-reg > registration.yaml`
 - Nix: `nix build` or `nix develop`; `nix flake check` builds the package and
   runs the flake checks. `flake.nix` pins `vendorHash`; update it whenever
   `go.mod`/`go.sum` change or Nix reports a hash mismatch.
+- Docker: `docker build -t mmbridge .` builds the image; publish it to
+  ghcr.io by pushing (CI's `.github/workflows/docker-publish.yml`) or run
+  `goreleaser`-style checks locally. See the README's Docker section for
+  runtime mounts.
 
 The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
 `config.yaml` is not covered by `.gitignore`; do not commit real tokens.
@@ -49,6 +55,12 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   Markdown or arbitrary Minecraft formatting.
 - `internal/mojang` fetches skins/faces for ghost avatars and requires outbound
   internet access.
+- `Dockerfile` compiles a static binary in a `golang` stage (`GOEXPERIMENT=jsonv2`
+  is required there too) and copies it into `gcr.io/distroless/static-debian12:nonroot`,
+  which already bundles CA certificates. Its `VERSION` build arg feeds the
+  `-version` output. `.github/workflows/docker-publish.yml` publishes the
+  image to ghcr.io on main pushes, `v*` tags and PRs (build-only), and
+  rebuilds it weekly; published images are cosign-signed.
 
 ## Gotchas
 
@@ -101,8 +113,7 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   binaries (`CGO_ENABLED=0`, `-trimpath`; `GOEXPERIMENT=jsonv2` comes from
   the workflow env), wraps each binary with README and LICENSE into
   `mmbridge-vX.Y.Z-<os>-<arch>[v<goarm>].tar.gz` (`.zip` on Windows), and
-  publishes a GitHub release with a commit changelog, a header table
-  explaining which archive belongs to which system, and a `SHA256SUMS`
+  publishes a GitHub release with a commit changelog and a `SHA256SUMS`
   file. Targets: Linux amd64/arm64/armv6/armv7, macOS amd64/arm64, Windows
   amd64/arm64.
 - A manual workflow run (`workflow_dispatch`) performs a `--snapshot`
@@ -115,13 +126,17 @@ The `-config` flag defaults to `config.yaml`. Start from `config.example.yaml`.
   Conventional Commits are still mandatory (see Conventions) and feed the
   changelog. Validate config changes with `goreleaser check` and a local
   `goreleaser release --snapshot --clean` dry run before tagging.
-- After publishing, the `flake-bump` job commits
-  `chore(flake): bump version to vX.Y.Z` to `main`, setting the
-  `buildGoModule` version in `flake.nix` (a no-op when it already matches).
-  The push uses the workflow's `GITHUB_TOKEN` and does not re-trigger CI;
-  this only works while `main` is unprotected. If branch protection is ever
-  added, switch that job to a PAT-based PR: a `GITHUB_TOKEN`-created PR
-  would not run the required checks and would never auto-merge.
+- The Nix package version is not pinned to release tags: `flake.nix`
+  derives it from the git revision (`self.shortRev`, falling back to
+  `dirtyShortRev` and `dev` on dirty or non-git trees) and injects it into
+  the binary via ldflags, so no version-bump automation exists or is needed.
+  Release binaries get the tag version through goreleaser's ldflags; the
+  Docker build injects its `VERSION` build arg the same way.
+
+- A tag push additionally triggers `.github/workflows/docker-publish.yml`,
+  which publishes the container image to `ghcr.io/j0hax/mmbridge` with
+  `X.Y.Z`/`X.Y`/`X`/`latest` image tags and cosign-signs it. Pushes to
+  `main` publish `latest`; pull requests build without pushing.
 
 ## Conventions
 
